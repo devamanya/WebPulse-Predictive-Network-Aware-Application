@@ -24,7 +24,7 @@ flowchart LR
 python webpulse/server/server.py 8787
 ```
 
-Then open `http://127.0.0.1:8787` in Chrome/Edge (Service Workers work on `127.0.0.1` and `localhost` over HTTP, or any origin over HTTPS).
+
 
 ### Option B: Node + Express server
 
