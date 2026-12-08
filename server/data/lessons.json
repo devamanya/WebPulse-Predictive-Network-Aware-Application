@@ -1,0 +1,295 @@
+{
+  "lessons": [
+    {
+      "id": "lesson-1",
+      "title": "Predictive Caching & Prefetch Budgets",
+      "category": "Performance",
+      "durationMinutes": 8,
+      "level": "Intermediate",
+      "summary": "Learn how to anticipate network drops and pre-populate the Cache API before latency spikes hit the critical path.",
+      "tags": ["caching", "service-worker", "prefetch", "budgets"],
+      "heroImageId": "img-lesson-1",
+      "videoId": "vid-lesson-1",
+      "sections": [
+        {
+          "heading": "Why Reactive Caching Fails Users",
+          "body": "Traditional web applications treat every network request identically until a timeout or HTTP failure occurs. By the time a spinner stalls for five seconds, the user has already experienced frustration and context loss."
+        },
+        {
+          "heading": "Budgeted Speculative Prefetching",
+          "body": "When short-term telemetry detects rising RTT slope and increasing jitter, a predictive runtime has a brief 5 to 30 second window while bandwidth is still usable. Prefetching must respect a strict byte budget so background downloads never congest foreground P0 interactions."
+        },
+        {
+          "heading": "Cache-First Execution Under Stress",
+          "body": "Once critical lesson payloads, search indexes, and low-bitrate media tiers reside in the Service Worker Cache API, subsequent navigations bypass the degraded link completely—delivering instant Time-to-Interactive even during packet loss."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q1-1",
+          "prompt": "Why should a prefetch planner enforce a strict total byte cap when entering Cautious mode?",
+          "options": [
+            "To prevent speculative downloads from saturating the degrading link and hurting P0 requests",
+            "Because IndexedDB cannot store more than 100 KB of data",
+            "To disable the Service Worker fetch event handler",
+            "Because HTTP/2 only allows one cached asset per origin"
+          ],
+          "correctIndex": 0,
+          "explanation": "Unbounded prefetching during early degradation can itself induce congestion and worsen user-blocking P0 latency."
+        },
+        {
+          "id": "q1-2",
+          "prompt": "Which Cache API strategy gives instant reads for static assets and tiered media?",
+          "options": [
+            "Network-only with no retry",
+            "Cache-first with network fallback",
+            "Write-through outbox polling",
+            "Random eviction on every tick"
+          ],
+          "correctIndex": 1,
+          "explanation": "Cache-first serves known static/media assets immediately from local cache without waiting on a slow link."
+        },
+        {
+          "id": "q1-3",
+          "prompt": "What makes simulated network degradation realistic when testing a Service Worker cache?",
+          "options": [
+            "Applying simulated delay to cache hits as well as misses",
+            "Applying simulated delay inside the Service Worker only on cache-miss network fetches",
+            "Disabling IndexedDB during benchmarks",
+            "Returning HTTP 500 for every GET /api/ping"
+          ],
+          "correctIndex": 1,
+          "explanation": "Applying the network simulator to cache misses (and skipping it on cache hits) accurately models the speedup from prefetching."
+        }
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Telemetry Signals: RTT Slope, Jitter & EWMA",
+      "category": "Observability",
+      "durationMinutes": 10,
+      "level": "Foundations",
+      "summary": "Combine lightweight RTT probing, linear-regression slope, and exponentially weighted moving averages to spot degradation early.",
+      "tags": ["telemetry", "ewma", "jitter", "prediction"],
+      "heroImageId": "img-lesson-2",
+      "videoId": "vid-lesson-2",
+      "sections": [
+        {
+          "heading": "Beyond Binary Online/Offline Events",
+          "body": "Browser navigator.onLine events only fire when a network interface completely drops. Real-world mobile and Wi-Fi links degrade gradually through bufferbloat, RF interference, and cell handoffs long before disconnecting."
+        },
+        {
+          "heading": "Normalizing Against a Healthy Baseline",
+          "body": "Measuring raw RTT alone is misleading across different regions. Computing the median RTT over the first 10 healthy seconds gives a personalized baseline so risk features like rttRatio and normalized jitter adapt to each user's environment."
+        },
+        {
+          "heading": "Estimating Time-to-Degradation",
+          "body": "Fitting a 10-sample linear regression slope (ms/s) over recent RTTs allows the predictor to project when RTT will cross 3x baseline. Combined with hysteresis—requiring consecutive ticks to escalate and 10 stable seconds to de-escalate—the policy avoids mode flapping."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q2-1",
+          "prompt": "How is the healthy baseline RTT computed in WebPulse?",
+          "options": [
+            "Hardcoded to 10 ms for all users",
+            "Median RTT over the first 10 healthy seconds",
+            "Maximum RTT observed in the last hour",
+            "Average DNS lookup time"
+          ],
+          "correctIndex": 1,
+          "explanation": "Using the median of the first 10 healthy seconds prevents single outlier spikes from skewing the baseline."
+        },
+        {
+          "id": "q2-2",
+          "prompt": "What problem does hysteresis solve in a mode-switching policy engine?",
+          "options": [
+            "It compresses JSON payloads automatically",
+            "It prevents rapid oscillation (flapping) between operating modes",
+            "It increases browser cache storage quotas",
+            "It encrypts IndexedDB records"
+          ],
+          "correctIndex": 1,
+          "explanation": "Requiring consecutive elevated ticks to escalate and a sustained 10-second calm period to step down prevents noisy oscillation."
+        },
+        {
+          "id": "q2-3",
+          "prompt": "If baseline RTT is 50 ms, current RTT is 90 ms, and RTT slope is +10 ms/s, what is the projected ETA to 3x baseline (150 ms)?",
+          "options": [
+            "2 seconds",
+            "6 seconds",
+            "15 seconds",
+            "30 seconds"
+          ],
+          "correctIndex": 1,
+          "explanation": "(3 * 50 - 90) / 10 = 60 / 10 = 6 seconds."
+        }
+      ]
+    },
+    {
+      "id": "lesson-3",
+      "title": "Priority Queues & Idempotent Outbox Sync",
+      "category": "Resilience",
+      "durationMinutes": 9,
+      "level": "Intermediate",
+      "summary": "Protect user-blocking writes with IndexedDB outboxes, P0/P1/P2 scheduling, exponential backoff, and idempotency keys.",
+      "tags": ["outbox", "indexeddb", "scheduler", "idempotency"],
+      "heroImageId": "img-lesson-3",
+      "videoId": "vid-lesson-3",
+      "sections": [
+        {
+          "heading": "Write Locally Before Touching the Network",
+          "body": "Every note edit or quiz submission must be persisted in an IndexedDB outbox before any HTTP attempt begins. Even if the device enters a tunnel mid-request, zero user keystrokes are ever lost."
+        },
+        {
+          "heading": "Traffic Shaping with P0, P1, and P2 Priorities",
+          "body": "When operating in Defensive mode, background analytics and recommendation calls (P2) are held in the scheduler queue, while visible media (P1) is throttled so user-blocking actions (P0) always get the remaining pipe."
+        },
+        {
+          "heading": "Safe Retries with Idempotency Keys",
+          "body": "Flaky connections often drop HTTP responses after the server already committed a write. Attaching a deterministic idempotency key to every outbox batch guarantees retries never duplicate saved notes or quiz submissions."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q3-1",
+          "prompt": "Where should user note edits be written first in an offline-capable app?",
+          "options": [
+            "Directly to POST /api/notes without local persistence",
+            "To an IndexedDB outbox before any network attempt",
+            "To sessionStorage after the server responds 200 OK",
+            "Into URL query parameters"
+          ],
+          "correctIndex": 1,
+          "explanation": "Persisting into IndexedDB first ensures zero data loss even if connectivity drops immediately."
+        },
+        {
+          "id": "q3-2",
+          "prompt": "In Defensive mode, how does the request scheduler treat P2 (background) traffic?",
+          "options": [
+            "Promotes it ahead of P0 quiz submissions",
+            "Holds P2 requests in the queue until conditions recover",
+            "Drops P2 requests permanently without logging",
+            "Sends each P2 request three times in parallel"
+          ],
+          "correctIndex": 1,
+          "explanation": "Holding non-critical P2 requests frees bandwidth and connection slots for P0 user-blocking work."
+        },
+        {
+          "id": "q3-3",
+          "prompt": "Why does the sync manager attach an idempotency key to outbox flushes?",
+          "options": [
+            "To bypass TLS certificate checks",
+            "To ensure retried requests do not create duplicate server writes",
+            "To reduce PNG image dimensions",
+            "To bypass the Service Worker"
+          ],
+          "correctIndex": 1,
+          "explanation": "Idempotency keys let the server deduplicate retries when a response is lost in transit."
+        }
+      ]
+    },
+    {
+      "id": "lesson-4",
+      "title": "Adaptive Media Tiers & Payload Compression",
+      "category": "Optimization",
+      "durationMinutes": 7,
+      "level": "Foundations",
+      "summary": "Shrink wire bytes dynamically using multi-tier images, adaptive video bitrates, field trimming, and browser CompressionStream gzip.",
+      "tags": ["compression", "gzip", "media", "bandwidth"],
+      "heroImageId": "img-lesson-4",
+      "videoId": "vid-lesson-4",
+      "sections": [
+        {
+          "heading": "Right-Sizing Visual Assets on the Fly",
+          "body": "Serving a 200 KB hero image over a 100 kbps congested link stalls rendering for 16 seconds. Switching to a 10 KB low-tier asset or a cached poster frame keeps layout fluid and responsive."
+        },
+        {
+          "heading": "Browser-Native CompressionStream('gzip')",
+          "body": "Modern browsers ship native streaming gzip compression without external libraries. When payload size exceeds 1 KB in Defensive mode, compressing outgoing JSON note batches cuts upload bytes by 60 to 80 percent."
+        },
+        {
+          "heading": "Field Trimming for Lean API Responses",
+          "body": "Lesson feed views rarely need full article bodies or quiz explanations. Passing ?fields=id,title,summary,category trims server JSON payloads at the source before gzip response encoding."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q4-1",
+          "prompt": "Which built-in browser API compresses outgoing JSON bodies without third-party dependencies?",
+          "options": [
+            "Navigator.sendBeacon",
+            "CompressionStream('gzip')",
+            "BroadcastChannel",
+            "PerformanceObserver"
+          ],
+          "correctIndex": 1,
+          "explanation": "CompressionStream('gzip') provides native streaming compression directly in modern browsers."
+        },
+        {
+          "id": "q4-2",
+          "prompt": "How does PulseLearn handle video playback when entering Offline-first mode?",
+          "options": [
+            "Upgrades to the highest bitrate stream",
+            "Pauses video streaming and falls back to the cached poster image",
+            "Deletes the video element from the DOM",
+            "Loops GET /api/ping at 60 Hz"
+          ],
+          "correctIndex": 1,
+          "explanation": "Offline-first pauses heavy media transfers and displays a clean poster-only fallback."
+        }
+      ]
+    },
+    {
+      "id": "lesson-5",
+      "title": "Edge & Client Compute Offloading",
+      "category": "Architecture",
+      "durationMinutes": 9,
+      "level": "Advanced",
+      "summary": "Shift quiz grading and full-text lesson search from remote APIs to local browser execution during predicted network stress.",
+      "tags": ["local-compute", "search", "quiz", "offline-first"],
+      "heroImageId": "img-lesson-5",
+      "videoId": "vid-lesson-5",
+      "sections": [
+        {
+          "heading": "Moving Computation to Where Data Already Lives",
+          "body": "Many interactive features round-trip to a server purely by habit. When a lesson bundle is already cached locally, grading a multiple-choice quiz or searching 50 lessons takes under a millisecond in browser memory."
+        },
+        {
+          "heading": "Local Search Indexing with Instant Fallback",
+          "body": "Maintaining an inverted BM25/prefix search index in the client allows Defensive and Offline-first modes to answer search queries immediately with zero network traffic, clearly labeled with a Local Compute badge."
+        },
+        {
+          "heading": "Eventual Server Reconciliation",
+          "body": "Local quiz grading never sacrifices authoritative records. Results are immediately shown to the learner and queued in the outbox so the server reconciles and confirms the submission once healthy connectivity returns."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q5-1",
+          "prompt": "What happens to a quiz submitted while PulseLearn is in Defensive or Offline-first mode?",
+          "options": [
+            "The submit button is disabled until Wi-Fi recovers",
+            "It is graded immediately using cached keys and queued in the outbox for server reconciliation",
+            "The user's answers are discarded",
+            "It reloads the entire browser tab"
+          ],
+          "correctIndex": 1,
+          "explanation": "Local compute gives instant feedback while the outbox guarantees eventual server reconciliation."
+        },
+        {
+          "id": "q5-2",
+          "prompt": "How should the UI communicate that search or grading ran locally instead of on the server?",
+          "options": [
+            "Show a red fatal error modal",
+            "Display a clear, calm 'Local compute' badge next to the result",
+            "Hide all search results until online",
+            "Log out the user"
+          ],
+          "correctIndex": 1,
+          "explanation": "Transparently badging local compute keeps the user informed without interrupting their flow."
+        }
+      ]
+    }
+  ]
+}
